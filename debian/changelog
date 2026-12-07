@@ -1,3 +1,10 @@
+goldfish-linux (1.0.14-1) unstable; urgency=medium
+
+  * Playlists: Die Uebersicht zeigt nur noch Video-Playlists, Musik-Playlists gibt es ueber die Musik-Bibliothek, und der Zufallsknopf zieht nur aus Video-Playlists.
+  * Playlists: Eine A-Z-Buchstabenleiste filtert die Playlists nach Anfangsbuchstaben (wenn die Leiste in den Einstellungen eingeschaltet ist).
+
+ -- boernie77 <115419572+boernie77@users.noreply.github.com>  Mon, 07 Dec 2026 12:00:00 +0100
+
 goldfish-linux (1.0.13-1) unstable; urgency=medium
 
   * Bilder: Der Bildbetrachter kann jetzt zoomen (Strg+Mausrad, Pinch, Doppelklick, +/- und 0, Button 1:1 fuer die Originalgroesse); gezoomt verschiebt Ziehen das Bild.
