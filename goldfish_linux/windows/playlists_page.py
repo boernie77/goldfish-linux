@@ -18,6 +18,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from ..api import GoldfishAPIError  # noqa: E402
 from ..variants import group_variants  # noqa: E402
+from ..widgets.alpha_sidebar import AlphaSidebar, first_letter  # noqa: E402
 from ..widgets.card import SimpleCard, card_flow  # noqa: E402
 from ..widgets.column_list import ColumnList  # noqa: E402
 from ..widgets.grid import CardGrid  # noqa: E402
@@ -26,9 +27,9 @@ from ..widgets.grid import CardGrid  # noqa: E402
 class PlaylistsPage(Adw.NavigationPage):
     """Übersicht der eigenen Playlists.
 
-    `kind=None` (Standard, von der Seitenleiste aus) zeigt Video- UND
-    Musik-Playlists gemischt, unterschieden per 🎵/🎬-Abzeichen — wie bisher.
-    `kind="music"` (vom Musik-Bibliotheks-Header aus, Build-211-Parität)
+    `kind=None` (Standard, von der Seitenleiste aus) zeigt NUR Video-Playlists
+    (seit 1.0.14, wie Browser/Apple/Android: Musik-Playlists gibt es nur über die
+    Musik-Bibliothek). `kind="music"` (vom Musik-Bibliotheks-Header aus, Build-211-Parität)
     zeigt und erzeugt NUR Musik-Playlists — eine eigenständige Ansicht, ohne
     dass zum Umschauen erst die Musikbibliothek verlassen werden muss."""
 
@@ -53,6 +54,7 @@ class PlaylistsPage(Adw.NavigationPage):
         self.kind = kind
         self.toolbar_view = toolbar_view
         self.entries: list[dict] = []
+        self.alpha: AlphaSidebar | None = None
 
         self._reload()
 
@@ -62,12 +64,8 @@ class PlaylistsPage(Adw.NavigationPage):
 
     def _load(self) -> None:
         try:
-            if self.kind:
-                entries = self.ctx.client.playlists(self.kind)
-            else:
-                # Beide Arten holen: die gemischte Übersicht zeigt alles,
-                # unterschieden durch ein Abzeichen.
-                entries = self.ctx.client.playlists("video") + self.ctx.client.playlists("music")
+            # Übersicht: nur Video-Playlists; Musik-Playlists über den Musik-Header.
+            entries = self.ctx.client.playlists(self.kind or "video")
         except GoldfishAPIError as exc:
             GLib.idle_add(_error, self.toolbar_view, str(exc))
             return
@@ -88,7 +86,25 @@ class PlaylistsPage(Adw.NavigationPage):
         flow = card_flow()
         for pl in entries:
             flow.append(self._card(pl))
-        self.toolbar_view.set_content(Gtk.ScrolledWindow(vexpand=True, child=flow))
+        scroller = Gtk.ScrolledWindow(vexpand=True, hexpand=True, child=flow)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        row.append(scroller)
+        # A–Z-Leiste wie in den Bibliotheken (filtert die Kacheln nach Anfangsbuchstabe).
+        self.alpha = None
+        if self.ctx.view_prefs.alpha_sidebar():
+            self.alpha = AlphaSidebar(on_select=lambda _letter: flow.invalidate_filter())
+
+            def keep(child: Gtk.FlowBoxChild) -> bool:
+                letter = self.alpha.active if self.alpha is not None else None
+                if not letter:
+                    return True
+                idx = child.get_index()
+                name = self.entries[idx].get("name") if 0 <= idx < len(self.entries) else ""
+                return first_letter(name or "") == letter
+
+            flow.set_filter_func(keep)
+            row.append(self.alpha)
+        self.toolbar_view.set_content(row)
         return False
 
     def _card(self, pl: dict) -> Gtk.Widget:
