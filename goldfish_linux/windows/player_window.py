@@ -1594,10 +1594,13 @@ class PlayerWindow(Adw.Window):
         params["start"] = f"{self._virtual_offset:.3f}"
         return params
 
-    def _poll_server_progress(self) -> None:
+    def _poll_server_progress(self, paused: bool = False) -> None:
         """Holt den Stand der Umwandlung. Laeuft im Hintergrund-Thread."""
         item_id = self.item_id
         params = self._progress_params()
+        if paused:
+            # Sonst haelt das offene Statistik-Fenster Scan und Trickplay an.
+            params["paused"] = "1"
         try:
             data = self.client.transcode_progress(item_id, params)
         except GoldfishAPIError:
@@ -1652,7 +1655,10 @@ class PlayerWindow(Adw.Window):
         now = time.monotonic()
         if self._is_transcode and now - self._last_progress_poll >= 1.0:
             self._last_progress_poll = now
-            self._background(self._poll_server_progress)
+            # Player-Zustand im Haupt-Thread lesen, nicht im Hintergrund.
+            paused = (self.media is not None and not self.media.get_playing()
+                      and position > 0)
+            self._background(lambda: self._poll_server_progress(paused))
 
     def _source_description(self) -> str:
         """Was auf dem Server liegt — Auflösung, Codec, Bitrate der Quelle."""
